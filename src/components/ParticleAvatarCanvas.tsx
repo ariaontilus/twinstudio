@@ -349,6 +349,24 @@ export const ParticleAvatarCanvas: React.FC<ParticleAvatarCanvasProps> = ({
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('mouseleave', handleMouseLeave, { passive: true });
 
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!e.touches.length) return;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      mouseRef.current.targetX = t.clientX - rect.left;
+      mouseRef.current.targetY = t.clientY - rect.top;
+      mouseRef.current.active = true;
+      mouseRef.current.presenceTarget = 1;
+    };
+
+    const handleTouchEnd = () => {
+      mouseRef.current.presenceTarget = 0;
+    };
+
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
     const obs = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         isVisibleRef.current = entry.isIntersecting;
@@ -609,6 +627,9 @@ export const ParticleAvatarCanvas: React.FC<ParticleAvatarCanvasProps> = ({
       obs.disconnect();
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseleave', handleMouseLeave);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
     };
   }, [variant, mode, imageUrl, theme]);
 

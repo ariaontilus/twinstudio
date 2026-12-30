@@ -61,7 +61,6 @@ export const WatchVideoModal: React.FC<WatchVideoModalProps> = ({
         {/* Header bar */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               TwinStudio® Showcase Reel
             </span>

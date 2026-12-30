@@ -141,18 +141,10 @@ export const Models: React.FC<ModelsPageProps> = ({
             UNIFIED PRODUCTION FILTER TOOLBAR (Unified Dropdowns)
             ===================================================================== */}
         <div
-          className="transition-all flex flex-wrap items-center justify-between gap-4"
-          style={{
-            minHeight: '64px',
-            padding: '12px 20px',
-            borderRadius: '16px',
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            marginBottom: '40px',
-          }}
+          className="transition-all flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:px-5 sm:py-3 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] mb-8 sm:mb-10"
         >
           {/* Left: Compact Recessed Search */}
-          <div className="relative w-full sm:w-[260px] shrink-0">
+          <div className="relative w-full md:w-[260px] shrink-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] pointer-events-none opacity-60" />
             <input
               type="text"
@@ -179,77 +171,70 @@ export const Models: React.FC<ModelsPageProps> = ({
           </div>
 
           {/* Right: Cohesive Unified Dropdowns */}
-          <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
-            <div className="flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-[var(--text-muted)] opacity-60" />
-
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+            <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               {/* Category Dropdown */}
-              <div className="relative group">
+              <div className="relative group min-w-0">
                 <select
                   value={nicheFilter}
                   onChange={(e) => setNicheFilter(e.target.value)}
-                  className="h-[38px] pl-4 pr-9 rounded-full text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none"
+                  className="w-full sm:w-auto h-[38px] pl-3 pr-8 sm:pl-4 sm:pr-9 rounded-full text-[11px] sm:text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none truncate"
                   style={{
                     background: nicheFilter !== 'All' ? 'var(--text)' : 'var(--surface-2)',
                     color: nicheFilter !== 'All' ? 'var(--bg)' : 'var(--text)',
                     border: nicheFilter !== 'All' ? '1px solid var(--text)' : '1px solid var(--border)',
                     boxShadow: 'none',
-                    backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${nicheFilter !== 'All' ? 'white' : 'currentColor'}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")`,
-                    backgroundSize: '11px',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundPosition: 'right 11px center',
                   }}
                 >
                   {nicheOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                 </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none opacity-60" style={{ color: nicheFilter !== 'All' ? 'var(--bg)' : 'var(--text)' }} />
               </div>
 
               {/* Gender Dropdown */}
-              <select
-                value={genderFilter}
-                onChange={(e) => setGenderFilter(e.target.value as any)}
-                className="h-[38px] pl-4 pr-9 rounded-full text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none"
-                style={{
-                  background: genderFilter !== 'All' ? 'var(--text)' : 'var(--surface-2)',
-                  color: genderFilter !== 'All' ? 'var(--bg)' : 'var(--text)',
-                  border: genderFilter !== 'All' ? '1px solid var(--text)' : '1px solid var(--border)',
-                  boxShadow: 'none',
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${genderFilter !== 'All' ? 'white' : 'currentColor'}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")`,
-                  backgroundSize: '11px',
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 11px center',
-                }}
-              >
-                <option value="All">Gender: All</option>
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-                <option value="Non-binary">Non-binary</option>
-              </select>
+              <div className="relative group min-w-0">
+                <select
+                  value={genderFilter}
+                  onChange={(e) => setGenderFilter(e.target.value as any)}
+                  className="w-full sm:w-auto h-[38px] pl-3 pr-8 sm:pl-4 sm:pr-9 rounded-full text-[11px] sm:text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none truncate"
+                  style={{
+                    background: genderFilter !== 'All' ? 'var(--text)' : 'var(--surface-2)',
+                    color: genderFilter !== 'All' ? 'var(--bg)' : 'var(--text)',
+                    border: genderFilter !== 'All' ? '1px solid var(--text)' : '1px solid var(--border)',
+                    boxShadow: 'none',
+                  }}
+                >
+                  <option value="All">Gender: All</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Non-binary">Non-binary</option>
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none opacity-60" style={{ color: genderFilter !== 'All' ? 'var(--bg)' : 'var(--text)' }} />
+              </div>
 
               {/* Language Dropdown */}
-              <select
-                value={langFilter}
-                onChange={(e) => setLangFilter(e.target.value)}
-                className="h-[38px] pl-4 pr-9 rounded-full text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none"
-                style={{
-                  background: langFilter !== 'All' ? 'var(--text)' : 'var(--surface-2)',
-                  color: langFilter !== 'All' ? 'var(--bg)' : 'var(--text)',
-                  border: langFilter !== 'All' ? '1px solid var(--text)' : '1px solid var(--border)',
-                  boxShadow: 'none',
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${langFilter !== 'All' ? 'white' : 'currentColor'}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")`,
-                  backgroundSize: '11px',
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 11px center',
-                }}
-              >
-                <option value="All">Language: All</option>
-                <option value="English">English</option>
-                <option value="Bahasa Malaysia">Bahasa Malaysia</option>
-                <option value="Mandarin">Mandarin</option>
-              </select>
+              <div className="relative group min-w-0">
+                <select
+                  value={langFilter}
+                  onChange={(e) => setLangFilter(e.target.value)}
+                  className="w-full sm:w-auto h-[38px] pl-3 pr-8 sm:pl-4 sm:pr-9 rounded-full text-[11px] sm:text-[12px] font-semibold transition-all cursor-pointer focus-visible:outline-none appearance-none truncate"
+                  style={{
+                    background: langFilter !== 'All' ? 'var(--text)' : 'var(--surface-2)',
+                    color: langFilter !== 'All' ? 'var(--bg)' : 'var(--text)',
+                    border: langFilter !== 'All' ? '1px solid var(--text)' : '1px solid var(--border)',
+                    boxShadow: 'none',
+                  }}
+                >
+                  <option value="All">Language: All</option>
+                  <option value="English">English</option>
+                  <option value="Bahasa Malaysia">Bahasa</option>
+                  <option value="Mandarin">Mandarin</option>
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none opacity-60" style={{ color: langFilter !== 'All' ? 'var(--bg)' : 'var(--text)' }} />
+              </div>
             </div>
 
-            <div className="flex items-center gap-3 ml-2 border-l border-[var(--border)] pl-4">
+            <div className="flex items-center justify-between sm:justify-start gap-3 border-t sm:border-t-0 sm:border-l border-[var(--border)] pt-2.5 sm:pt-0 sm:pl-4">
               <span className="text-[12px] text-[var(--text-muted)] font-semibold uppercase tracking-wider">
                 {filteredModels.length} {filteredModels.length === 1 ? 'result' : 'results'}
               </span>
@@ -269,7 +254,7 @@ export const Models: React.FC<ModelsPageProps> = ({
         </div>
 
         {/* =====================================================================
-            HIGH-FIDELITY PRODUCTION MATRIX GRID
+            HIGH-FIDELITY PRODUCTION MATRIX GRID (2-Cols on Mobile)
             ===================================================================== */}
         {filteredModels.length === 0 ? (
           <div className="py-24 text-center space-y-6 rounded-[24px] p-10 max-w-lg mx-auto border" style={{ background: 'var(--glass-card)', borderColor: 'var(--glass-border)', boxShadow: 'var(--shadow-glass-lg)' }}>
@@ -291,18 +276,11 @@ export const Models: React.FC<ModelsPageProps> = ({
             </button>
           </div>
         ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-              gap: '24px',
-              width: '100%',
-            }}
-          >
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 w-full">
             {filteredModels.map((creator) => (
               <article
                 key={creator.id}
-                className="group rounded-[20px] overflow-hidden flex flex-col cursor-pointer"
+                className="group rounded-[14px] sm:rounded-[20px] overflow-hidden flex flex-col cursor-pointer transition-all duration-300 hover:shadow-lg"
                 style={{
                   background: 'var(--surface)',
                   border: '1px solid var(--border)',
@@ -314,11 +292,14 @@ export const Models: React.FC<ModelsPageProps> = ({
                   className="overflow-hidden relative"
                   style={{ aspectRatio: '4/4.8', background: 'var(--surface-2)' }}
                 >
-                  {creator.photoUrl ? (
+                  {creator.photoUrl || creator.angles?.front || creator.angles?.left || creator.angles?.right ? (
                     <img
-                      src={creator.photoUrl}
+                      src={creator.photoUrl || creator.angles?.front || creator.angles?.left || creator.angles?.right}
                       alt={creator.name}
                       className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center select-none" style={{ background: 'var(--surface-2)' }}>
@@ -334,7 +315,7 @@ export const Models: React.FC<ModelsPageProps> = ({
 
                   {/* Atmospheric Corner AI-generated tag */}
                   <div
-                    className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase flex items-center select-none pointer-events-none"
+                    className="absolute top-2 left-2 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase flex items-center select-none pointer-events-none"
                     style={{
                       background: 'var(--glass-surface)',
                       color: 'var(--accent-gold)',
@@ -348,37 +329,45 @@ export const Models: React.FC<ModelsPageProps> = ({
                 </div>
 
                 {/* Refined Textual Matrix Info */}
-                <div className="p-5 flex flex-col flex-1 justify-between space-y-4">
-                  <div className="space-y-1.5">
-                    <h2 className="font-bold text-[18px] tracking-tight text-[var(--text)] m-0 leading-tight">
+                <div className="p-3 sm:p-5 flex flex-col flex-1 justify-between space-y-2.5 sm:space-y-4">
+                  <div className="space-y-1">
+                    <h2 className="font-bold text-[14px] sm:text-[18px] tracking-tight text-[var(--text)] m-0 leading-tight truncate">
                       {creator.name}
                     </h2>
-                    <p className="text-[13px] text-[var(--text-secondary)] font-medium m-0 opacity-70 line-clamp-1">
+                    <p className="text-[11px] sm:text-[13px] text-[var(--text-secondary)] font-medium m-0 opacity-70 line-clamp-1">
                       {creator.role || creator.discipline}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
                     {creator.languages?.slice(0, 2).map((lang: string) => (
-                      <span key={lang} className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase" style={{ background: 'var(--accent-gold-soft)', color: 'var(--accent-gold)', border: '1px solid var(--accent-gold-soft)' }}>
+                      <span
+                        key={lang}
+                        className="px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-bold tracking-wide uppercase"
+                        style={{
+                          background: 'var(--accent-gold-soft)',
+                          color: 'var(--accent-gold)',
+                          border: '1px solid var(--accent-gold-soft)',
+                        }}
+                      >
                         {lang.slice(0, 2)}
                       </span>
                     ))}
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-[var(--text-muted)] border border-[var(--border-strong)] uppercase tracking-wide">
+                    <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[11px] font-bold text-[var(--text-muted)] border border-[var(--border-strong)] uppercase tracking-wide truncate max-w-[65px] sm:max-w-none">
                       {creator.discipline?.split('&')[0]?.trim().slice(0, 6)}
                     </span>
                   </div>
 
                   {/* Weighted Action Section */}
-                  <div className="pt-4 border-t border-[var(--border)] flex items-center justify-between gap-3">
-                    <div className="text-[12px] font-bold text-[var(--text)] flex items-center gap-1.5 opacity-90 group-hover:text-[var(--accent-gold)] transition-colors">
+                  <div className="pt-2.5 sm:pt-4 border-t border-[var(--border)] flex items-center justify-between gap-1.5 sm:gap-3">
+                    <div className="text-[10.5px] sm:text-[12px] font-bold text-[var(--text)] flex items-center gap-1 opacity-90 group-hover:text-[var(--accent-gold)] transition-colors">
                       <span>PROFILE</span>
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                      <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
                     </div>
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onUseDirectly(creator); }}
-                      className="h-8 px-4 rounded-full text-[12px] font-medium"
+                      className="h-7 sm:h-8 px-2.5 sm:px-4 rounded-full text-[10.5px] sm:text-[12px] font-medium shrink-0 cursor-pointer"
                       style={{
                         background: 'var(--btn-primary-bg)',
                         color: 'var(--btn-primary-text)',

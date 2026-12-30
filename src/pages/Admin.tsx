@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { PageId } from '../types';
 import {
   cmsStore,
@@ -10,6 +10,10 @@ import {
   blobToDataUrl,
   deleteMediaBlob,
   listMediaKeys,
+  compressImage,
+  saveMediaAsset,
+  getMediaUrl,
+  mediaCache,
 } from '../lib/cmsStore';
 import { AvatarPlaceholder } from '../components/ui/AvatarPlaceholder';
 
@@ -33,11 +37,18 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   const currentModel = models.find((m) => m.id === selectedModelId) || models[0];
   const [modelDraft, setModelDraft] = useState<CmsModel>(currentModel || ({} as CmsModel));
 
-  // Sync draft when selected model changes
   const handleSelectModel = (m: CmsModel) => {
     setSelectedModelId(m.id);
-    setModelDraft({ ...m });
+    const fresh = cmsStore.getModelById(m.id) || m;
+    setModelDraft({ ...fresh });
   };
+
+  useEffect(() => {
+    const found = cmsStore.getModelById(selectedModelId);
+    if (found) {
+      setModelDraft({ ...found });
+    }
+  }, [selectedModelId]);
 
   const triggerSavedToast = () => {
     setShowSavedToast(true);
@@ -53,6 +64,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   // Save Model
   const handleSaveModel = () => {
     cmsStore.saveModel(modelDraft);
+    setModels(cmsStore.getModels());
     triggerSavedToast();
   };
 
@@ -110,38 +122,67 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      const dataUrl = await blobToDataUrl(file);
-      const idbKey = `img_${modelDraft.id}_${angleSlot}_${Date.now()}`;
-      await putMediaBlob(idbKey, file);
+    // Reset input value so selecting the same file triggers onChange
+    e.target.value = '';
 
-      const updated = {
+    try {
+      // 1. Convert/compress file to Data URL
+      let dataUrl: string;
+      try {
+        dataUrl = await compressImage(file, 800, 1067, 0.82);
+      } catch {
+        dataUrl = await blobToDataUrl(file);
+      }
+
+      // 2. Put in memory cache immediately
+      const rawKey = `img_${modelDraft.id || 'model'}_${angleSlot}`;
+      const idbKey = `idb:${rawKey}`;
+      mediaCache.set(rawKey, dataUrl);
+      mediaCache.set(idbKey, dataUrl);
+
+      // 3. Update modelDraft state IMMEDIATELY so the box displays the image with zero lag
+      const updated: CmsModel = {
         ...modelDraft,
-        photoUrl: angleSlot === 'front' ? dataUrl : modelDraft.photoUrl || dataUrl,
+        photoUrl: angleSlot === 'front' ? dataUrl : (modelDraft.photoUrl || dataUrl),
         angles: {
-          ...modelDraft.angles,
+          ...(modelDraft.angles || {}),
           [angleSlot]: dataUrl,
         },
       };
+
       setModelDraft(updated);
+
+      // 4. Save to persistent cmsStore
       cmsStore.saveModel(updated);
+      setModels(cmsStore.getModels());
       triggerSavedToast();
+
+      // 5. Asynchronously persist into browser IndexedDB in background
+      putMediaBlob(rawKey, dataUrl).catch((err) => {
+        console.warn('IDB background write warning:', err);
+      });
     } catch (err) {
       console.error('Failed to upload image:', err);
     }
   };
 
   const handleClearImage = (angleSlot: 'front' | 'left' | 'right') => {
-    const updatedAngles = { ...modelDraft.angles };
+    const updatedAngles = { ...(modelDraft.angles || {}) };
     delete updatedAngles[angleSlot];
 
-    const updated = {
+    const nextPhotoUrl =
+      angleSlot === 'front'
+        ? (updatedAngles.left || updatedAngles.right || undefined)
+        : modelDraft.photoUrl;
+
+    const updated: CmsModel = {
       ...modelDraft,
-      photoUrl: angleSlot === 'front' ? undefined : modelDraft.photoUrl,
+      photoUrl: nextPhotoUrl,
       angles: updatedAngles,
     };
     setModelDraft(updated);
     cmsStore.saveModel(updated);
+    setModels(cmsStore.getModels());
     triggerSavedToast();
   };
 
@@ -152,20 +193,21 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    e.target.value = '';
+
     try {
-      const dataUrl = await blobToDataUrl(file);
-      const idbKey = `audio_${modelDraft.id}_${lang}_${Date.now()}`;
-      await putMediaBlob(idbKey, file);
+      const { dataUrl } = await saveMediaAsset(modelDraft.id || 'model', `audio_${lang}`, file);
 
       const updated = {
         ...modelDraft,
         voiceSamples: {
-          ...modelDraft.voiceSamples,
+          ...(modelDraft.voiceSamples || {}),
           [lang]: dataUrl,
         },
       };
       setModelDraft(updated);
       cmsStore.saveModel(updated);
+      setModels(cmsStore.getModels());
       triggerSavedToast();
     } catch (err) {
       console.error('Failed to upload audio:', err);
@@ -176,10 +218,10 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    e.target.value = '';
+
     try {
-      const dataUrl = await blobToDataUrl(file);
-      const idbKey = `video_${modelDraft.id}_${Date.now()}`;
-      await putMediaBlob(idbKey, file);
+      const { dataUrl } = await saveMediaAsset(modelDraft.id || 'model', 'video', file);
 
       const updated = {
         ...modelDraft,
@@ -187,6 +229,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       };
       setModelDraft(updated);
       cmsStore.saveModel(updated);
+      setModels(cmsStore.getModels());
       triggerSavedToast();
     } catch (err) {
       console.error('Failed to upload video:', err);
@@ -197,9 +240,10 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    e.target.value = '';
+
     try {
-      const dataUrl = await blobToDataUrl(file);
-      await putMediaBlob('img_hero_bust', file);
+      const { dataUrl } = await saveMediaAsset('hero', 'centerpiece', file);
 
       const updated = {
         ...contentDraft,
@@ -297,7 +341,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
           ======================================================================= */}
       <div className="flex-1 max-w-[1400px] w-full mx-auto grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8 p-6 sm:p-8">
         {/* Left Sidebar Tabs */}
-        <aside className="space-y-1.5">
+        <aside className="flex flex-row md:flex-col overflow-x-auto md:overflow-visible pb-2 md:pb-0 gap-1.5 md:space-y-1.5 shrink-0">
           {[
             { id: 'models' as AdminTab, label: '01 Models Manager' },
             { id: 'home' as AdminTab, label: '02 Home Copy & Sections' },
@@ -311,7 +355,7 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className="w-full text-left px-3.5 py-2.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none"
+                className="shrink-0 md:w-full text-left px-3.5 py-2 rounded-[6px] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none"
                 style={{
                   background: isActive ? 'var(--text)' : 'transparent',
                   color: isActive ? 'var(--bg)' : 'var(--text-secondary)',
@@ -414,16 +458,46 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
-                        Discipline / Role
+                        Discipline / Category Role
                       </label>
-                      <input
-                        type="text"
-                        value={modelDraft.discipline || ''}
-                        onChange={(e) =>
-                          setModelDraft({ ...modelDraft, discipline: e.target.value })
-                        }
-                        className="w-full h-10 px-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
-                      />
+                      <select
+                        value={modelDraft.discipline || 'Beauty & Skincare'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          let newNiche = modelDraft.niche;
+                          let newBio = modelDraft.bio;
+                          if (val === 'Beauty & Skincare') {
+                            newNiche = 'Skincare, Clean Beauty & Morning Routines';
+                            newBio = 'Paced, warm conversational delivery with natural skin texture and organic eye saccades. Trained for high-converting TikTok & Instagram UGC ads.';
+                          } else if (val === 'Tech & Gadgets') {
+                            newNiche = 'Smartphones, Productivity Software & Desk Setup';
+                            newBio = 'Articulate feature walkthroughs and direct camera gaze. Clean studio key-light with subtle natural head tilt during explanations.';
+                          } else if (val === 'Wellness & Health') {
+                            newNiche = 'Nutritional Supplements & Daily Vitality';
+                            newBio = 'Calm, reassuring presence with warm natural lighting and relatable storytelling for wellness and fitness brands.';
+                          } else if (val === 'Fashion & Style') {
+                            newNiche = 'Apparel Drops, Streetwear & Accessories';
+                            newBio = 'Confident runway and lifestyle pacing with impeccable wardrobe styling and modern aesthetic appeal.';
+                          } else if (val === 'Business & SaaS') {
+                            newNiche = 'B2B Software, Fintech & Productivity Tools';
+                            newBio = 'Sharp, authoritative presentation style with crisp product demo framing and high-converting direct response structure.';
+                          }
+                          setModelDraft({
+                            ...modelDraft,
+                            discipline: val,
+                            role: val + ' Creator',
+                            niche: newNiche,
+                            bio: newBio,
+                          });
+                        }}
+                        className="w-full h-10 px-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] cursor-pointer"
+                      >
+                        <option value="Beauty & Skincare">Beauty & Skincare</option>
+                        <option value="Tech & Gadgets">Tech & Gadgets</option>
+                        <option value="Wellness & Health">Wellness & Health</option>
+                        <option value="Fashion & Style">Fashion & Style</option>
+                        <option value="Business & SaaS">Business & SaaS</option>
+                      </select>
                     </div>
 
                     <div className="space-y-1 sm:col-span-2">
@@ -501,7 +575,14 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         { slot: 'left' as const, label: 'Left Side Profile' },
                         { slot: 'right' as const, label: 'Right Side Profile' },
                       ].map((angle) => {
-                        const imgUrl = modelDraft.angles?.[angle.slot];
+                        const rawUrl =
+                          modelDraft.angles?.[angle.slot] ||
+                          (angle.slot === 'front' ? modelDraft.photoUrl : undefined);
+                        const imgUrl =
+                          getMediaUrl(rawUrl) ||
+                          (rawUrl && !rawUrl.startsWith('idb:') && !rawUrl.startsWith('blob:')
+                            ? rawUrl
+                            : undefined);
                         return (
                           <div
                             key={angle.slot}
@@ -510,7 +591,12 @@ export const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                             <span className="text-[11px] font-medium block">{angle.label}</span>
                             <div className="aspect-[3/4] w-24 mx-auto rounded-[4px] overflow-hidden border border-[var(--border)] relative bg-[var(--surface-2)]">
                               {imgUrl ? (
-                                <img src={imgUrl} alt={angle.label} className="w-full h-full object-cover" />
+                                <img
+                                  key={`${angle.slot}-${imgUrl.slice(0, 40)}`}
+                                  src={imgUrl}
+                                  alt={angle.label}
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
                                 <AvatarPlaceholder aspectRatio="3/4" />
                               )}

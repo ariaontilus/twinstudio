@@ -190,10 +190,10 @@ export const Nav: React.FC<NavProps> = ({
                   }}
                 >
                   <span className="w-6 h-6 rounded-full bg-[var(--text)] text-[var(--bg)] flex items-center justify-center text-[10.5px] font-bold shrink-0">
-                    {(user.name || user.email || 'A').charAt(0).toUpperCase()}
+                    {(user.name || user.email || 'U').charAt(0).toUpperCase()}
                   </span>
                   <span className="max-w-[105px] truncate font-medium">
-                    {user.name || user.email?.split('@')[0] || 'Adamsanders8'}
+                    {user.name || user.email?.split('@')[0] || 'Account'}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" strokeWidth={1.7} />
                 </button>
@@ -209,10 +209,10 @@ export const Nav: React.FC<NavProps> = ({
                   >
                     <div className="px-3 py-2 min-w-0">
                       <p className="text-xs font-semibold text-[var(--text)] truncate m-0">
-                        {user.name || 'Adam Sanders'}
+                        {user.name || 'Account'}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)] truncate m-0 mt-0.5">
-                        {user.email || 'adamsanders8@twinstudio.ai'}
+                        {user.email || ''}
                       </p>
                       <span className="inline-block mt-2 px-2 py-0.5 text-[10px] font-medium rounded-full bg-[var(--surface-2)] text-[var(--accent)] border border-[var(--border)]">
                         {user.role || 'Creator Lead'}
@@ -324,7 +324,7 @@ export const Nav: React.FC<NavProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-40 flex flex-col justify-between pt-24 pb-8 px-6 bg-[var(--bg)] text-[var(--text)] lg:hidden"
         >
-          <ul className="list-none m-0 p-0 space-y-4 pt-6">
+          <ul className="list-none m-0 p-0 space-y-3 pt-4">
             {navItems.map((item) => (
               <li key={item.page}>
                 <button
@@ -333,7 +333,7 @@ export const Nav: React.FC<NavProps> = ({
                     onNavigate(item.page);
                     setMobileMenuOpen(false);
                   }}
-                  className="block text-left text-3xl font-medium tracking-tight py-1"
+                  className="block text-left text-xl font-medium tracking-tight py-1 transition-colors hover:text-[var(--text-secondary)]"
                   style={{ fontFamily: 'var(--font-sans)' }}
                 >
                   {item.label}

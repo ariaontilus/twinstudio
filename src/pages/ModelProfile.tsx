@@ -3,6 +3,7 @@ import { Model, PageId, ThemeMode } from '../types';
 import { useCmsModels, CmsModel } from '../lib/cmsStore';
 import { AvatarPlaceholder } from '../components/ui/AvatarPlaceholder';
 import { ParticleAvatarCanvas } from '../components/ParticleAvatarCanvas';
+import { Info } from 'lucide-react';
 
 interface ModelProfileProps {
   model?: Model | CmsModel;
@@ -116,7 +117,10 @@ export const ModelProfile: React.FC<ModelProfileProps> = ({
   const currentPhotoUrl =
     activeMedia === 'video'
       ? null
-      : creator.angles?.[activeMedia] || (activeMedia === 'front' ? creator.photoUrl : null);
+      : creator.angles?.[activeMedia] ||
+        (activeMedia === 'front'
+          ? (creator.photoUrl || creator.angles?.left || creator.angles?.right || null)
+          : (creator.photoUrl || creator.angles?.front || null));
 
   return (
     <div className="page-shell overflow-hidden">
@@ -194,6 +198,9 @@ export const ModelProfile: React.FC<ModelProfileProps> = ({
                         src={currentPhotoUrl}
                         alt={creator.name}
                         className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
                       />
                     ) : (
                       <AvatarPlaceholder aspectRatio="3/4" />

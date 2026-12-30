@@ -76,9 +76,9 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
           }}
         />
 
-        {/* 3. The Central 3D Interactive Particle Avatar (Strictly Protected Canvas) */}
+        {/* 3. Central 3D Interactive Particle Avatar (Desktop >= 1024px) */}
         <div
-          className="absolute inset-0 z-[1] pointer-events-auto"
+          className="hidden lg:block absolute inset-0 z-[1] pointer-events-auto"
           style={{
             maskImage:
               'linear-gradient(to bottom, transparent 0px, black 64px, black 84%, transparent 98%)',
@@ -89,16 +89,16 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
           <ParticleAvatarCanvas mode="hero" imageUrl={hero.heroAvatarImageUrl} theme={theme} />
         </div>
 
-        {/* 4. Hero Content Grid Overlay */}
+        {/* 4. Hero Content Grid Container */}
         <div
           className="relative z-[2] flex-1 w-full flex flex-col justify-between pointer-events-none"
           style={{
-            padding: 'clamp(100px, 12vh, 140px) var(--gut) clamp(24px, 3.5vh, 40px)',
+            padding: 'clamp(90px, 11vh, 130px) var(--gut) clamp(20px, 3vh, 36px)',
             minHeight: '100svh',
           }}
         >
-          {/* Main 3-Column Content Row (Desktop) */}
-          <div className="hidden xl:grid xl:grid-cols-[minmax(320px,38%)_1fr_minmax(240px,24%)] xl:gap-8 xl:items-center xl:flex-1">
+          {/* Main 3-Column Content Row (Desktop: >= 1024px) */}
+          <div className="hidden lg:grid lg:grid-cols-[minmax(300px,36%)_1fr_minmax(220px,24%)] xl:grid-cols-[minmax(320px,38%)_1fr_minmax(240px,24%)] lg:gap-8 lg:items-center lg:flex-1">
             {/* Left Column: Eyebrow + Headline + Description + CTAs */}
             <div className="max-w-[540px] pointer-events-none">
               {/* Eyebrow: NO decorative line above or around */}
@@ -114,7 +114,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
                 className="m-0 text-[var(--text)] tracking-[-0.04em]"
                 style={{
                   fontFamily: 'var(--font-sans)',
-                  fontSize: 'clamp(50px, 5.2vw, 76px)',
+                  fontSize: 'clamp(46px, 5.2vw, 76px)',
                   fontWeight: 650,
                   lineHeight: 0.94,
                 }}
@@ -193,11 +193,12 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
             </ul>
           </div>
 
-          {/* Tablet & Mobile Stack Layout */}
-          <div className="xl:hidden flex flex-col justify-between gap-8 pb-4 flex-1">
+          {/* Tablet & Mobile Stack Layout (< 1024px) */}
+          <div className="lg:hidden flex flex-col justify-between gap-6 pb-4 flex-1">
+            {/* 1. Header & Text Block */}
             <div className="max-w-[540px] pointer-events-none">
               <p
-                className="eyebrow m-0 mb-4 font-medium text-[var(--text-muted)] tracking-[0.18em] text-[10.5px] uppercase"
+                className="eyebrow m-0 mb-3 sm:mb-4 font-medium text-[var(--text-muted)] tracking-[0.18em] text-[10.5px] uppercase"
               >
                 {hero.eyebrow || 'AI HUMAN STUDIO, EST. 2026'}
               </p>
@@ -205,7 +206,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
                 className="m-0 text-[var(--text)] tracking-[-0.04em]"
                 style={{
                   fontFamily: 'var(--font-sans)',
-                  fontSize: 'clamp(38px, 8.5vw, 62px)',
+                  fontSize: 'clamp(36px, 8.5vw, 56px)',
                   fontWeight: 650,
                   lineHeight: 0.94,
                 }}
@@ -222,15 +223,15 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
                     </span>
                   ))}
               </h1>
-              <p className="mt-5 mb-0 text-[var(--text-secondary)] max-w-[400px] text-[15px] leading-[1.6]">
+              <p className="mt-4 mb-0 text-[var(--text-secondary)] max-w-[400px] text-[14.5px] sm:text-[15px] leading-[1.6]">
                 {hero.description ||
                   'Create lifelike AI twins for UGC, marketing and social content — in minutes. No camera, no studio, no limits.'}
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-6 pointer-events-auto">
+              <div className="flex flex-wrap items-center gap-3 pt-5 pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => onNavigate('create-twin')}
-                  className="h-[42px] px-5 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-medium text-[13.5px] inline-flex items-center gap-2 cursor-pointer shadow-[var(--elev-1)]"
+                  className="h-[42px] px-5 rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] font-medium text-[13.5px] inline-flex items-center gap-2 cursor-pointer shadow-[var(--elev-1)] active:scale-98"
                 >
                   <span>{hero.primaryCta || 'Create your twin'}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -238,7 +239,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
                 <button
                   type="button"
                   onClick={() => setVideoModalOpen(true)}
-                  className="h-[42px] px-4 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-medium text-[13.5px] inline-flex items-center gap-2 cursor-pointer shadow-[var(--elev-1)]"
+                  className="h-[42px] px-4 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-medium text-[13.5px] inline-flex items-center gap-2 cursor-pointer shadow-[var(--elev-1)] active:scale-98"
                 >
                   <span className="w-4.5 h-4.5 rounded-full border border-[var(--border-strong)] flex items-center justify-center shrink-0">
                     <Play className="w-2 h-2 fill-current ml-0.5 text-[var(--text)]" aria-hidden="true" />
@@ -248,12 +249,25 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
               </div>
             </div>
 
-            {/* Mobile Features Row */}
-            <ul className="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl pointer-events-auto pt-4">
+            {/* 2. Dedicated Mobile 3D Interactive Particle Avatar Canvas */}
+            <div
+              className="relative w-full h-[320px] sm:h-[400px] pointer-events-auto my-1 rounded-[20px] overflow-hidden"
+              style={{
+                maskImage:
+                  'linear-gradient(to bottom, transparent 0px, black 28px, black 86%, transparent 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to bottom, transparent 0px, black 28px, black 86%, transparent 100%)',
+              }}
+            >
+              <ParticleAvatarCanvas mode="hero" imageUrl={hero.heroAvatarImageUrl} theme={theme} />
+            </div>
+
+            {/* 3. Mobile Features Row */}
+            <ul className="list-none m-0 p-0 grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-2xl pointer-events-auto pt-2">
               {FEATURES.map((item) => (
                 <li key={item.title} className="flex items-start gap-3">
                   <span
-                    className="mt-0.5 inline-grid place-items-center shrink-0 rounded-full w-[34px] h-[34px] border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--text)]"
+                    className="mt-0.5 inline-grid place-items-center shrink-0 rounded-full w-[34px] h-[34px] border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--text)] shadow-[var(--elev-1)]"
                   >
                     <item.icon className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                   </span>
@@ -269,14 +283,14 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
           {/* Bottom Bar: Left Social Proof + Right Editorial Signature */}
           <div className="mt-auto pt-8 pb-1 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6">
             {/* Left: Trusted By Creators Worldwide & SVG Platform Logos */}
-            <div className="space-y-3 pointer-events-auto">
+            <div className="space-y-3 pointer-events-auto w-full sm:w-auto">
               <div className="flex items-center gap-3">
                 <span className="text-[10px] tracking-[0.16em] uppercase text-[var(--text-muted)] font-medium select-none">
                   TRUSTED BY CREATORS WORLDWIDE
                 </span>
                 <span className="h-px w-16 bg-[var(--border)] hidden sm:block opacity-60" />
               </div>
-              <div className="flex flex-wrap items-center gap-5 sm:gap-7 text-[var(--text-muted)]">
+              <div className="flex items-center justify-between sm:justify-start gap-4 sm:gap-7 text-[var(--text-muted)] max-w-full">
                 <TikTokLogo className="h-4 sm:h-[18px] w-auto fill-current opacity-75 hover:opacity-100 transition-opacity" />
                 <YouTubeLogo className="h-4 sm:h-[18px] w-auto fill-current opacity-75 hover:opacity-100 transition-opacity" />
                 <InstagramLogo className="h-4 sm:h-[18px] w-auto fill-current opacity-75 hover:opacity-100 transition-opacity" />
@@ -286,8 +300,8 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, theme = 'light' }) => {
             </div>
 
             {/* Right: Editorial Signature */}
-            <div className="pointer-events-auto flex items-end gap-5">
-              <p className="m-0 serif italic text-[24px] sm:text-[28px] text-[var(--text)] leading-[1.08] tracking-[-0.02em] select-none">
+            <div className="pointer-events-auto flex items-end justify-between sm:justify-start w-full sm:w-auto gap-5 pt-2 sm:pt-0">
+              <p className="m-0 serif italic text-[22px] sm:text-[28px] text-[var(--text)] leading-[1.08] tracking-[-0.02em] select-none">
                 More content.
                 <br />
                 More you.

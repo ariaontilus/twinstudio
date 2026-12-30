@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { supabaseService, isSupabaseConfigured } from '../services/supabaseClient';
 
 // =============================================================================
 // TYPES & SCHEMAS
@@ -324,7 +325,7 @@ function openMediaDB(): Promise<IDBDatabase> {
   });
 }
 
-export async function putMediaBlob(key: string, blob: Blob | File): Promise<string> {
+export async function putMediaBlob(key: string, blob: string | Blob | File): Promise<string> {
   const db = await openMediaDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -335,7 +336,7 @@ export async function putMediaBlob(key: string, blob: Blob | File): Promise<stri
   });
 }
 
-export async function getMediaBlob(key: string): Promise<Blob | null> {
+export async function getMediaBlob(key: string): Promise<string | Blob | null> {
   const db = await openMediaDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readonly');
@@ -368,6 +369,311 @@ export async function listMediaKeys(): Promise<string[]> {
   });
 }
 
+// =============================================================================
+// PERMANENT INDEXEDDB MEDIA CACHE (NEVER EXPIRES, GIGABYTES CAPACITY)
+// =============================================================================
+
+// In-memory cache for instant zero-latency image access (key -> persistent Data URL)
+export const mediaCache = new Map<string, string>();
+
+export function getMediaUrl(keyOrUrl?: string): string | undefined {
+  if (!keyOrUrl) return undefined;
+  if (keyOrUrl.startsWith('data:') || keyOrUrl.startsWith('http:') || keyOrUrl.startsWith('/')) {
+    return keyOrUrl;
+  }
+  if (keyOrUrl.startsWith('idb:')) {
+    const rawKey = keyOrUrl.replace('idb:', '');
+    return mediaCache.get(keyOrUrl) || mediaCache.get(rawKey) || undefined;
+  }
+  return mediaCache.get(keyOrUrl) || undefined;
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/jpeg';
+  const bstr = atob(parts[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], { type: mime });
+}
+
+/**
+ * Saves a media asset permanently into IndexedDB as a Data URL.
+ * NEVER expires (unlike temporary blob: URLs which die on page refresh).
+ */
+export async function saveMediaAsset(
+  ownerId: string,
+  slot: string,
+  blobOrFile: Blob | File
+): Promise<{ idbKey: string; dataUrl: string }> {
+  let dataUrl: string;
+  if (blobOrFile.type && blobOrFile.type.startsWith('image/')) {
+    try {
+      dataUrl = await compressImage(blobOrFile as File, 800, 1067, 0.82);
+    } catch {
+      dataUrl = await blobToDataUrl(blobOrFile);
+    }
+  } else {
+    dataUrl = await blobToDataUrl(blobOrFile);
+  }
+
+  // Predictable, permanent key tied to the model/owner and slot
+  const rawKey = `img_${ownerId}_${slot}`;
+  const idbKey = `idb:${rawKey}`;
+
+  // Store permanently in browser IndexedDB disk storage
+  await putMediaBlob(rawKey, dataUrl);
+
+  // Cache in memory for instant synchronous lookup
+  mediaCache.set(rawKey, dataUrl);
+  mediaCache.set(idbKey, dataUrl);
+
+  return { idbKey, dataUrl };
+}
+
+/**
+ * Loads all persistent images from IndexedDB into memory on app startup.
+ * Automatically heals any broken blob: URLs or unresolved idb: keys.
+ */
+export async function hydrateMediaFromIdb(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+
+  try {
+    const allKeys = await listMediaKeys();
+    if (!allKeys || allKeys.length === 0) return false;
+
+    let loaded = 0;
+    for (const key of allKeys) {
+      if (typeof key === 'string') {
+        const item = await getMediaBlob(key);
+        if (item) {
+          let dataUrl: string;
+          if (typeof item === 'string') {
+            dataUrl = item;
+          } else {
+            dataUrl = await blobToDataUrl(item);
+          }
+          mediaCache.set(key, dataUrl);
+          mediaCache.set(`idb:${key}`, dataUrl);
+          loaded++;
+        }
+      }
+    }
+
+    if (loaded > 0) {
+      // Also clean up any dead blob: URLs saved in localStorage
+      const saved = localStorage.getItem(STORAGE_MODELS_KEY);
+      if (saved) {
+        try {
+          const models: CmsModel[] = JSON.parse(saved);
+          let changed = false;
+          for (const m of models) {
+            if (m.photoUrl?.startsWith('blob:')) {
+              m.photoUrl = `idb:img_${m.id}_front`;
+              changed = true;
+            }
+            if (m.angles) {
+              for (const [slot, val] of Object.entries(m.angles)) {
+                if (val?.startsWith('blob:')) {
+                  m.angles[slot as keyof typeof m.angles] = `idb:img_${m.id}_${slot}`;
+                  changed = true;
+                }
+              }
+            }
+          }
+          if (changed) {
+            localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(models));
+          }
+        } catch {}
+      }
+
+      window.dispatchEvent(new CustomEvent(CMS_UPDATE_EVENT, { detail: { type: 'models' } }));
+      return true;
+    }
+  } catch (err) {
+    console.warn('IndexedDB hydration warning:', err);
+  }
+  return false;
+}
+
+/**
+ * Cleans up old uncompressed images from localStorage that caused "storage limit reached".
+ */
+export async function cleanLocalStorageQuota(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const saved = localStorage.getItem(STORAGE_MODELS_KEY);
+    if (!saved) return;
+    const models: CmsModel[] = JSON.parse(saved);
+    let modified = false;
+
+    for (const m of models) {
+      // If photoUrl has large base64 or dead blob, migrate to IndexedDB
+      if (m.photoUrl && (m.photoUrl.startsWith('data:') && m.photoUrl.length > 30000 || m.photoUrl.startsWith('blob:'))) {
+        const rawKey = `img_${m.id}_front`;
+        const idbKey = `idb:${rawKey}`;
+        if (m.photoUrl.startsWith('data:')) {
+          await putMediaBlob(rawKey, m.photoUrl);
+          mediaCache.set(rawKey, m.photoUrl);
+          mediaCache.set(idbKey, m.photoUrl);
+        }
+        m.photoUrl = idbKey;
+        modified = true;
+      }
+
+      if (m.angles) {
+        for (const [slot, val] of Object.entries(m.angles)) {
+          if (val && (val.startsWith('data:') && val.length > 30000 || val.startsWith('blob:'))) {
+            const rawKey = `img_${m.id}_${slot}`;
+            const idbKey = `idb:${rawKey}`;
+            if (val.startsWith('data:')) {
+              await putMediaBlob(rawKey, val);
+              mediaCache.set(rawKey, val);
+              mediaCache.set(idbKey, val);
+            }
+            m.angles[slot as keyof typeof m.angles] = idbKey;
+            modified = true;
+          }
+        }
+      }
+    }
+
+    if (modified) {
+      localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(models));
+      console.log('Cleaned up localStorage: heavy media stored permanently in IndexedDB.');
+      window.dispatchEvent(new CustomEvent(CMS_UPDATE_EVENT, { detail: { type: 'models' } }));
+    }
+  } catch (err) {
+    console.warn('Auto cleanup quota warning:', err);
+  }
+}
+
+// Automatically initialize storage cleanup & hydration on script load
+if (typeof window !== 'undefined') {
+  cleanLocalStorageQuota().then(() => hydrateMediaFromIdb());
+}
+
+function toStorageModel(m: CmsModel): CmsModel {
+  const cleanAngles: Record<string, string> = {};
+  if (m.angles) {
+    for (const [k, v] of Object.entries(m.angles)) {
+      if (v) {
+        if (v.startsWith('blob:')) {
+          cleanAngles[k] = `idb:img_${m.id}_${k}`;
+        } else if (v.startsWith('data:') && v.length > 35000) {
+          const rawKey = `img_${m.id}_${k}`;
+          putMediaBlob(rawKey, v).catch(() => {});
+          mediaCache.set(rawKey, v);
+          mediaCache.set(`idb:${rawKey}`, v);
+          cleanAngles[k] = `idb:${rawKey}`;
+        } else {
+          cleanAngles[k] = v;
+        }
+      }
+    }
+  }
+
+  let cleanPhotoUrl = m.photoUrl;
+  if (cleanPhotoUrl) {
+    if (cleanPhotoUrl.startsWith('blob:')) {
+      cleanPhotoUrl = `idb:img_${m.id}_front`;
+    } else if (cleanPhotoUrl.startsWith('data:') && cleanPhotoUrl.length > 35000) {
+      const rawKey = `img_${m.id}_front`;
+      putMediaBlob(rawKey, cleanPhotoUrl).catch(() => {});
+      mediaCache.set(rawKey, cleanPhotoUrl);
+      mediaCache.set(`idb:${rawKey}`, cleanPhotoUrl);
+      cleanPhotoUrl = `idb:${rawKey}`;
+    }
+  }
+
+  let cleanVideo = m.sampleVideoUrl;
+  if (cleanVideo && cleanVideo.startsWith('blob:')) {
+    cleanVideo = `idb:video_${m.id}`;
+  }
+
+  return {
+    ...m,
+    photoUrl: cleanPhotoUrl,
+    angles: cleanAngles,
+    sampleVideoUrl: cleanVideo,
+  };
+}
+
+function toRuntimeModel(m: CmsModel): CmsModel {
+  const runtimeAngles: Record<string, string> = {};
+  if (m.angles) {
+    for (const [k, v] of Object.entries(m.angles)) {
+      if (v) {
+        runtimeAngles[k] = getMediaUrl(v) || v;
+      }
+    }
+  }
+
+  let runtimePhotoUrl = getMediaUrl(m.photoUrl) || m.photoUrl;
+
+  // Gracefully fallback to any valid available angle photo
+  if (!runtimePhotoUrl || runtimePhotoUrl.startsWith('idb:') || runtimePhotoUrl.startsWith('blob:')) {
+    runtimePhotoUrl =
+      getMediaUrl(runtimeAngles.front) ||
+      getMediaUrl(runtimeAngles.left) ||
+      getMediaUrl(runtimeAngles.right) ||
+      (runtimePhotoUrl && !runtimePhotoUrl.startsWith('blob:') && !runtimePhotoUrl.startsWith('idb:')
+        ? runtimePhotoUrl
+        : undefined);
+  }
+
+  let runtimeVideo = getMediaUrl(m.sampleVideoUrl) || m.sampleVideoUrl;
+
+  return {
+    ...m,
+    photoUrl: runtimePhotoUrl,
+    angles: runtimeAngles,
+    sampleVideoUrl: runtimeVideo,
+  };
+}
+
+function toStorageContent(content: SiteContent): SiteContent {
+  const heroUrl = content.hero?.heroAvatarImageUrl;
+  let cleanHero = heroUrl;
+  if (heroUrl && heroUrl.startsWith('blob:')) {
+    cleanHero = 'idb:hero_bust_centerpiece';
+  } else if (heroUrl && heroUrl.startsWith('data:') && heroUrl.length > 35000) {
+    const rawKey = 'hero_bust_centerpiece';
+    putMediaBlob(rawKey, heroUrl).catch(() => {});
+    mediaCache.set(rawKey, heroUrl);
+    mediaCache.set('idb:hero_bust_centerpiece', heroUrl);
+    cleanHero = 'idb:hero_bust_centerpiece';
+  }
+  return {
+    ...content,
+    hero: {
+      ...content.hero,
+      heroAvatarImageUrl: cleanHero,
+    },
+  };
+}
+
+function toRuntimeContent(content: SiteContent): SiteContent {
+  const heroUrl = content.hero?.heroAvatarImageUrl;
+  let runtimeHero = heroUrl;
+  if (heroUrl && heroUrl.startsWith('idb:')) {
+    const rawKey = heroUrl.replace('idb:', '');
+    runtimeHero = mediaCache.get(heroUrl) || mediaCache.get(rawKey) || runtimeHero;
+  } else if (heroUrl && heroUrl.startsWith('blob:')) {
+    runtimeHero = mediaCache.get('hero_bust_centerpiece') || mediaCache.get('idb:hero_bust_centerpiece') || runtimeHero;
+  }
+  return {
+    ...content,
+    hero: {
+      ...content.hero,
+      heroAvatarImageUrl: runtimeHero,
+    },
+  };
+}
+
 // Convert blob to DataURL for immediate <img> / <audio> src compatibility
 export function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -375,6 +681,50 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onloadend = () => resolve(reader.result as string);
     reader.onerror = reject;
     reader.readAsDataURL(blob);
+  });
+}
+
+// Compress image file to a localStorage-safe JPEG Data URL while preserving crisp visual quality
+export function compressImage(
+  file: File,
+  maxWidth = 800,
+  maxHeight = 1067,
+  quality = 0.82
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth || height > maxHeight) {
+          const ratio = Math.min(maxWidth / width, maxHeight / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(e.target?.result as string);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        resolve(e.target?.result as string);
+      };
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
 }
 
@@ -387,7 +737,7 @@ export const cmsStore = {
   getContent(): SiteContent {
     try {
       const saved = localStorage.getItem(STORAGE_CONTENT_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) return toRuntimeContent(JSON.parse(saved));
     } catch {
       // ignore
     }
@@ -396,7 +746,8 @@ export const cmsStore = {
 
   setContent(newContent: SiteContent): void {
     try {
-      localStorage.setItem(STORAGE_CONTENT_KEY, JSON.stringify(newContent));
+      const storageContent = toStorageContent(newContent);
+      localStorage.setItem(STORAGE_CONTENT_KEY, JSON.stringify(storageContent));
       window.dispatchEvent(new CustomEvent(CMS_UPDATE_EVENT, { detail: { type: 'content' } }));
     } catch (err) {
       console.error('Error saving CMS content:', err);
@@ -412,7 +763,12 @@ export const cmsStore = {
   getModels(): CmsModel[] {
     try {
       const saved = localStorage.getItem(STORAGE_MODELS_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(toRuntimeModel);
+        }
+      }
     } catch {
       // ignore
     }
@@ -423,12 +779,36 @@ export const cmsStore = {
     return this.getModels().find((m) => m.slug === slug || m.id === slug);
   },
 
+  getModelById(id: string): CmsModel | undefined {
+    return this.getModels().find((m) => m.id === id || m.slug === id);
+  },
+
   setModels(models: CmsModel[]): void {
     try {
-      localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(models));
+      const storageModels = models.map(toStorageModel);
+      localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(storageModels));
       window.dispatchEvent(new CustomEvent(CMS_UPDATE_EVENT, { detail: { type: 'models' } }));
     } catch (err) {
-      console.error('Error saving CMS models:', err);
+      console.warn('Storage quota issue, stripping heavy data URLs to IndexedDB...');
+      try {
+        const emergencyModels = models.map((m) => {
+          const cleanAngles: Record<string, string> = {};
+          if (m.angles) {
+            for (const [slot, val] of Object.entries(m.angles)) {
+              if (val) cleanAngles[slot] = val.startsWith('data:') ? `idb:img_${m.id}_${slot}` : val;
+            }
+          }
+          return {
+            ...m,
+            photoUrl: m.photoUrl?.startsWith('data:') ? `idb:img_${m.id}_front` : m.photoUrl,
+            angles: cleanAngles,
+          };
+        });
+        localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(emergencyModels));
+        window.dispatchEvent(new CustomEvent(CMS_UPDATE_EVENT, { detail: { type: 'models' } }));
+      } catch (fatalErr) {
+        console.error('Fatal error saving models:', fatalErr);
+      }
     }
   },
 
@@ -441,11 +821,17 @@ export const cmsStore = {
       models.push(model);
     }
     this.setModels(models);
+    if (isSupabaseConfigured) {
+      supabaseService.upsertModel(model);
+    }
   },
 
   deleteModel(id: string): void {
     const models = this.getModels().filter((m) => m.id !== id);
     this.setModels(models);
+    if (isSupabaseConfigured) {
+      supabaseService.deleteModel(id);
+    }
   },
 
   // --- Backup / Export / Import / Reset ---
@@ -517,12 +903,45 @@ export function useCmsModels(): [CmsModel[], (models: CmsModel[]) => void] {
   const [models, setModelsState] = useState<CmsModel[]>(() => cmsStore.getModels());
 
   useEffect(() => {
+    let isMounted = true;
+
+    // Immediately hydrate any media assets from IndexedDB
+    hydrateMediaFromIdb().then((hydrated) => {
+      if (isMounted && hydrated) {
+        setModelsState(cmsStore.getModels());
+      }
+    });
+
+    if (isSupabaseConfigured) {
+      supabaseService.getModels().then((remoteModels) => {
+        if (isMounted && remoteModels && remoteModels.length > 0) {
+          const currentLocal = cmsStore.getModels();
+          const merged = remoteModels.map((remote) => {
+            const local = currentLocal.find((l) => l.id === remote.id);
+            if (!local) return remote;
+            return {
+              ...local,
+              ...remote,
+              photoUrl: remote.photoUrl || local.photoUrl,
+              angles: {
+                ...(local.angles || {}),
+                ...(remote.angles || {}),
+              },
+            };
+          });
+          cmsStore.setModels(merged);
+          setModelsState(merged);
+        }
+      });
+    }
+
     const handleUpdate = () => {
       setModelsState(cmsStore.getModels());
     };
     window.addEventListener(CMS_UPDATE_EVENT, handleUpdate);
     window.addEventListener('storage', handleUpdate);
     return () => {
+      isMounted = false;
       window.removeEventListener(CMS_UPDATE_EVENT, handleUpdate);
       window.removeEventListener('storage', handleUpdate);
     };
@@ -531,6 +950,9 @@ export function useCmsModels(): [CmsModel[], (models: CmsModel[]) => void] {
   const setModels = (newModels: CmsModel[]) => {
     cmsStore.setModels(newModels);
     setModelsState(newModels);
+    if (isSupabaseConfigured) {
+      newModels.forEach((m) => supabaseService.upsertModel(m));
+    }
   };
 
   return [models, setModels];

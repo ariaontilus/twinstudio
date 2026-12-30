@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Model, PageId, ThemeMode } from '../types';
 import { AvatarPlaceholder } from '../components/ui/AvatarPlaceholder';
+import { api } from '../services/twinStudioApi';
+import { supabaseService, isSupabaseConfigured } from '../services/supabaseClient';
+import { auth } from '../services/auth';
 
 interface CreateTwinProps {
   onTwinCreated?: (model: Model) => void;
@@ -11,17 +14,19 @@ interface CreateTwinProps {
 }
 
 export const CreateTwin: React.FC<CreateTwinProps> = ({
+  onTwinCreated,
   onNavigate,
   onToast,
 }) => {
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
 
-  // Form State
-  const [twinName, setTwinName] = useState('Alex Rivera (Private Twin)');
-  const [brandChannel, setBrandChannel] = useState('My Brand Marketing');
+  // Form State (clean on fresh install)
+  const [twinName, setTwinName] = useState('');
+  const [brandChannel, setBrandChannel] = useState('');
   const [hasConsented, setHasConsented] = useState(false);
   const [livenessConfirmed, setLivenessConfirmed] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [createdTwin, setCreatedTwin] = useState<Model | null>(null);
 
   const steps = [
     { num: '01', label: 'Photos & Voice' },
@@ -30,7 +35,7 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
     { num: '04', label: 'Status' },
   ];
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (activeStep === 1) {
       if (!twinName.trim()) {
         onToast?.('Please name your twin first.', 'warning');
@@ -45,12 +50,33 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
       setActiveStep(3);
     } else if (activeStep === 3) {
       setIsProcessing(true);
-      setTimeout(() => {
-        setIsProcessing(false);
+      try {
+        const newTwin = await api.createCustomTwin({
+          name: twinName.trim(),
+          brandChannel: brandChannel.trim() || 'Private Workspace',
+          photos: [],
+        });
+
+        const currentUser = auth.getCurrentUser();
+        if (isSupabaseConfigured && currentUser) {
+          await supabaseService.saveUserTwinMetadata({
+            id: newTwin.id,
+            user_id: currentUser.id,
+            name: newTwin.name,
+            brand_channel: brandChannel.trim() || 'Private Workspace',
+            specs: { role: newTwin.role, createdAt: new Date().toISOString() },
+          });
+        }
+
+        setCreatedTwin(newTwin);
         setLivenessConfirmed(true);
         setActiveStep(4);
-        onToast?.('Your private twin is ready to use!', 'success');
-      }, 1200);
+        onToast?.('Your private twin is saved and ready to use!', 'success');
+      } catch {
+        onToast?.('Could not save your twin. Please try again.', 'error');
+      } finally {
+        setIsProcessing(false);
+      }
     }
   };
 
@@ -75,9 +101,9 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
         </div>
 
         {/* Stepper Progress Pill Bar in Frosted Liquid Glass */}
-        <div className="flex justify-center sm:justify-start">
+        <div className="flex justify-center sm:justify-start overflow-x-auto pb-1">
           <div
-            className="inline-flex flex-wrap items-center gap-2 sm:gap-4 p-1.5 px-4 rounded-full border"
+            className="inline-flex items-center gap-1 sm:gap-3 p-1.5 px-2.5 sm:px-4 rounded-full border max-w-full"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
@@ -90,14 +116,14 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
               return (
                 <div
                   key={s.num}
-                  className="flex items-center gap-1.5 py-1 px-3 rounded-full select-none text-[13px] font-medium transition-all"
+                  className="flex items-center gap-1 sm:gap-1.5 py-1 px-2.5 sm:px-3 rounded-full select-none text-[11.5px] sm:text-[13px] font-medium transition-all shrink-0"
                   style={{
                     background: isCurrent ? 'var(--text)' : 'transparent',
                     color: isCurrent ? 'var(--bg)' : isDone ? 'var(--text)' : 'var(--text-secondary)',
                     fontWeight: isCurrent ? 600 : 500,
                   }}
                 >
-                  <span className="font-mono text-xs opacity-75">
+                  <span className="font-mono text-[10.5px] sm:text-xs opacity-75">
                     {isDone ? '✓' : s.num}
                   </span>
                   <span>{s.label}</span>
@@ -143,6 +169,7 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
                     type="text"
                     value={twinName}
                     onChange={(e) => setTwinName(e.target.value)}
+                    placeholder="e.g. Sarah Lim"
                     className="w-full h-12 px-4 rounded-[12px] text-sm focus-visible:outline-none transition-all"
                     style={{
                       background: 'color-mix(in srgb, var(--surface-2) 80%, transparent)',
@@ -163,6 +190,7 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
                     type="text"
                     value={brandChannel}
                     onChange={(e) => setBrandChannel(e.target.value)}
+                    placeholder="e.g. Brand Channel"
                     className="w-full h-12 px-4 rounded-[12px] text-sm focus-visible:outline-none transition-all"
                     style={{
                       background: 'color-mix(in srgb, var(--surface-2) 80%, transparent)',
@@ -336,7 +364,13 @@ export const CreateTwin: React.FC<CreateTwinProps> = ({
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('studio')}
+                  onClick={() => {
+                    if (createdTwin && onTwinCreated) {
+                      onTwinCreated(createdTwin);
+                    } else {
+                      onNavigate?.('studio');
+                    }
+                  }}
                   className="btn h-[50px] px-8 rounded-full text-sm font-medium cursor-pointer"
                   style={{
                     background: 'var(--btn-primary-bg)',

@@ -269,47 +269,48 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <div
           className="md:col-span-7 p-6 sm:p-9 studio-card relative"
         >
-          {/* Close/Cancel button */}
-          <button
-            type="button"
-            onClick={onCancel}
-            className="absolute top-5 right-5 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-          >
-            Cancel
-          </button>
-
           {/* VIEW: SIGN IN or CREATE ACCOUNT */}
           {(view === 'signin' || view === 'signup') && (
             <div className="space-y-6">
-              {/* Tabs: Sign in | Create account */}
-              <div className="flex items-center gap-2 p-1 bg-[var(--surface-elevated)] rounded-full border border-[var(--border-color)] w-full max-w-[280px]">
+              {/* Top Row: Tabs + Cancel */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 p-1 bg-[var(--surface-elevated)] rounded-full border border-[var(--border-color)] w-full max-w-[240px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signin');
+                      setFormError(null);
+                    }}
+                    className={`flex-1 py-1.5 rounded-full text-xs font-medium transition-all ${
+                      view === 'signin'
+                        ? 'bg-[var(--surface-color)] text-[var(--text-main)] font-semibold shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('signup');
+                      setFormError(null);
+                    }}
+                    className={`flex-1 py-1.5 rounded-full text-xs font-medium transition-all ${
+                      view === 'signup'
+                        ? 'bg-[var(--surface-color)] text-[var(--text-main)] font-semibold shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    Create account
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => {
-                    setView('signin');
-                    setFormError(null);
-                  }}
-                  className={`flex-1 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    view === 'signin'
-                      ? 'bg-[var(--surface-color)] text-[var(--text-main)] font-semibold shadow-xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
+                  onClick={onCancel}
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer py-1 px-2.5 rounded-full hover:bg-[var(--surface-elevated)] shrink-0"
                 >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('signup');
-                    setFormError(null);
-                  }}
-                  className={`flex-1 py-1.5 rounded-full text-xs font-medium transition-all ${
-                    view === 'signup'
-                      ? 'bg-[var(--surface-color)] text-[var(--text-main)] font-semibold shadow-xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  Create account
+                  Cancel
                 </button>
               </div>
 

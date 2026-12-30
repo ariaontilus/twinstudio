@@ -71,21 +71,25 @@ export default function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#/', '').replace('#', '');
+      const validPages: PageId[] = ['home', 'gallery', 'studio', 'create-twin', 'about', 'contact', 'admin', 'auth'];
+      if (validPages.includes(hash as PageId)) {
+        setCurrentPage(hash as PageId);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // User Auth Session
+  // User Auth Session (fresh install starts signed out unless session exists)
   const [user, setUser] = useState<UserSession | null>(() => {
-    const current = auth.getCurrentUser();
-    if (current) return current;
-    return {
-      id: 'usr_adamsanders',
-      name: 'Adamsanders8',
-      email: 'adamsanders8@twinstudio.ai',
-      role: 'Creator Lead',
-      company: 'TwinStudio',
-    };
+    return auth.getCurrentUser();
   });
   const [redirectAfterAuth, setRedirectAfterAuth] = useState<PageId | null>(null);
 
@@ -206,7 +210,7 @@ export default function App() {
 
   if (currentPage === 'auth') {
     return (
-      <div className="fixed inset-0 w-screen h-screen overflow-y-auto bg-[#040b1a]">
+      <div className="fixed inset-0 w-screen h-screen overflow-y-auto bg-[var(--bg)] text-[var(--text)]">
         <AuthPage
           onSuccess={handleSignInSuccess}
           onCancel={() => {
